@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue/dist/vue.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuelidate@0.7.4/dist/validators.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuelidate@0.7.4/dist/vuelidate.min.js"></script>
+  <style>
+    .error {
+      color: #8a0421;
+      border-color: #dd0f3b;
+      background-color: #ffd9d9;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h2>{{ title }}</h2>
+    <div class="row">
+      <div>
+        <form @submit.prevent="submitForm">
+          <div>
+            <label for="name">名前:</label>
+            <input type="name" id="name" v-model="name" @blur="$v.name.$touch()"
+              :class="{ error : $v.name.$error,'form-control': true }">
+              <div>
+                <span v-if="!$v.name.required">名前が入力されていません。</span>
+              </div>
+            </div>
+          <div>
+            <label for="age">年齢:</label>
+            <input type="age" id="age" v-model="age" @blur="$v.age.$touch()"
+              :class="{ error : $v.age.$error,'form-control': true }">
+            <div>
+              <span v-if="!$v.age.required">年齢が入力されていません。</span>
+              <span v-if="!$v.age.integer">整数の数字以外は入力できません。</span>
+              <span v-if="!$v.age.between">年齢は12から120の間でなければいけません。</span>
+            </div>
+          </div>
+          <div>
+            <label for="email">メールアドレス:</label>
+            <input type="email" id="email" v-model="email" @blur="$v.email.$touch()"
+              :class="{ error : $v.email.$error,'form-control': true }">
+            <div v-if="$v.email.$error">
+              <span v-if="!$v.email.required">メールアドレスが入力されていません。</span>
+              <span v-if="!$v.email.email">メールアドレスの形式が正しくありません。</span>
+            </div>
+          </div>
+          <button type="submit">送信</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script>
+    Vue.use(window.vuelidate.default);
+    const { required, email, integer, between } = window.validators;
+
+    const app = new Vue({
+      el: '#app',
+      data: {
+        title: '入力フォームバリデーション',
+        name: '',
+        age: '',
+        email: '',
+      },
+      validations: {
+        name: {
+          required
+        },
+        email: {
+          required,
+          email
+        },
+        age: {
+          required,
+          integer,
+          between: between(12, 120)
+        }
+      },
+      methods: {
+        async submitForm() {
+          this.$v.$touch();
+
+          if (this.$v.$invalid) {
+            console.log('バリデーションエラー');
+            return;
+          }
+
+          try {
+            const apiBaseUrl = `http://${process.env.VUE_APP_API_SERVER_URI}:${process.env.VUE_APP_API_SERVER_PORT}`;
+
+            const response = await fetch(`${apiBaseUrl}/api/user/register`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                name: this.name,
+                age: this.age,
+                email: this.email
+              })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+              console.error('登録失敗:', result);
+              return;
+            }
+
+            console.log('登録成功:', result);
+
+          } catch (error) {
+            console.error('通信エラー:', error);
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
